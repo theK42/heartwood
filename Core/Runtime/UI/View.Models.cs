@@ -24,6 +24,9 @@ namespace Heartwood.UI
         // across every View; each slot destroys only its own camera subtree on teardown.
         private static GameObject _modelsRoot;
 
+        // Scratch list for PixelSize, which runs per model per frame.
+        private static readonly List<Canvas> _parentCanvases = new();
+
         // NameToLayer results are cached once (they never change at runtime). -2 is the
         // "not yet looked up" sentinel; -1 is Unity's "layer does not exist" result.
         private static int _uiModelLayer = -2;
@@ -215,10 +218,8 @@ namespace Heartwood.UI
                 if (slot.Camera == null || slot.RawImage == null || slot.Options == null)
                     continue;
 
-                var rt = (RectTransform)slot.RawImage.transform;
-                var w = Mathf.RoundToInt(rt.rect.width);
-                var h = Mathf.RoundToInt(rt.rect.height);
-                if (w > 0 && h > 0 && (w != slot.LastWidth || h != slot.LastHeight))
+                var size = PixelSize(slot.RawImage);
+                if (size.x > 0 && size.y > 0 && (size.x != slot.LastWidth || size.y != slot.LastHeight))
                     ApplyLayout(slot);
 
                 if (slot.Options.RenderEveryFrame || slot.NeedsRender)
@@ -260,16 +261,37 @@ namespace Heartwood.UI
             SetHierarchyLayer(slot, _doNotRenderLayer);
         }
 
+        // The RawImage's size in screen pixels: its rect is in canvas units, which the root
+        // canvas's scale factor (set by CanvasScaler) converts. Transform scales below the
+        // root are deliberately ignored, so a scale animation doesn't reallocate the render
+        // texture every frame. A World Space canvas has no pixel size; its units are used.
+        private static Vector2Int PixelSize(RawImage rawImage)
+        {
+            var rect = ((RectTransform)rawImage.transform).rect;
+
+            // Not rawImage.canvas: that's null while the Screen is still inactive, which it
+            // is throughout SetupAsync. The last canvas found is the root one.
+            rawImage.GetComponentsInParent(true, _parentCanvases);
+            var scale = _parentCanvases.Count > 0
+                ? _parentCanvases[_parentCanvases.Count - 1].scaleFactor
+                : 1f;
+
+            return new Vector2Int(
+                Mathf.RoundToInt(rect.width * scale),
+                Mathf.RoundToInt(rect.height * scale));
+        }
+
         // (Re)creates the render texture at the RawImage's exact pixel size — no square /
         // power-of-two rounding — and reframes the camera. Called at load and again from
-        // Update whenever a layout change alters the RawImage's size.
+        // Update whenever the RawImage's size in pixels changes (layout or resolution).
         private void ApplyLayout(ModelSlot slot)
         {
             var rt = (RectTransform)slot.RawImage.transform;
             LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
 
-            var w = Mathf.Max(1, Mathf.RoundToInt(rt.rect.width));
-            var h = Mathf.Max(1, Mathf.RoundToInt(rt.rect.height));
+            var size = PixelSize(slot.RawImage);
+            var w = Mathf.Max(1, size.x);
+            var h = Mathf.Max(1, size.y);
 
             if (slot.RenderTexture == null || slot.RenderTexture.width != w || slot.RenderTexture.height != h)
             {
