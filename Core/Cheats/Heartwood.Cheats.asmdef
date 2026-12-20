@@ -1,0 +1,27 @@
+{
+    "name": "Heartwood.Cheats",
+    "rootNamespace": "Heartwood.Cheats",
+    "references": [
+        "Heartwood",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "HEARTWOOD_CHEATS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "HEARTWOOD_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

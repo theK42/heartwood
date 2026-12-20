@@ -1,0 +1,32 @@
+{
+    "name": "Heartwood.Cheats.Editor",
+    "rootNamespace": "Heartwood.Cheats",
+    "references": [
+        "Heartwood",
+        "Heartwood.Cheats",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.Pipeline.Attributes"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "HEARTWOOD_CHEATS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.pipeline",
+            "expression": "",
+            "define": "HEARTWOOD_PIPELINE"
+        }
+    ],
+    "noEngineReferences": false
+}

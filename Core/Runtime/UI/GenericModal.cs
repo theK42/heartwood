@@ -28,10 +28,7 @@ namespace Heartwood.UI
             view.SetText("Title", _title);
             view.SetText("Message", _message);
             view.SetText("ButtonText", "OK");
-            view.SetAction("Button", () =>
-            {
-                ScreenManager.Instance.Pop();
-            });
+            view.SetAction("Button", Close);
             return Task.CompletedTask;
         }
     }

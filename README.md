@@ -43,6 +43,62 @@ Modal Override** (or `unity command heartwood create_modal_override`) makes one,
 of the default in `Assets/Prefabs`. Heartwood also adds an `EventSystem` when no loaded scene
 has one.
 
+### Cheat menu
+
+A cheat menu for development: a grid of buttons, with submenus, search and pickers, over everything
+including error popups. It is compiled only when **`HEARTWOOD_CHEATS`** is defined (Player Settings >
+Scripting Define Symbols, per platform), independent of `DEBUG`. Without it the `Heartwood.Cheats`
+assemblies are not built, so none of the code or UI ships.
+
+Register cheats from an assembly of your own with `defineConstraints: ["HEARTWOOD_CHEATS"]`, so the
+cheats themselves are left out of builds too. The builder runs each time the menu opens or refreshes,
+so context-dependent cheats are plain `if`s and labels computed inline stay current:
+
+```csharp
+[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
+private static void Register() => CheatSystem.Add(menu =>
+{
+    menu.Category("Player", player =>
+    {
+        player.Cheat("Heal", () => Player.Heal());
+        player.Cheat("Kill", Red, () => Player.Kill(), keepOpen: true);
+        player.Toggle("God mode", () => Player.God, on => Player.God = on);   // "God mode: On", green/red
+        player.Choose("Level", levels, level => Game.Load(level));            // opens a list
+        if (Battle.Active) player.Cheat("Win battle", Battle.Win);            // only in battles
+        player.Custom("Give item...", OpenGivePicker, args => Give(args[0], int.Parse(args[1])), "item count");
+    });
+});
+CheatSystem.AddInfo(() => $"Player {Account.Id}, {Server.Name}");           // text area at the bottom
+```
+
+A cheat closes the menu once it has acted; `keepOpen: true` leaves it open (toggles do by default), and
+backing out of a list never closes it. A `Custom` cheat opens a screen of its own on
+`ScreenManager.Overlay` and calls `CheatSystem.Acted()` when it does something; its `run` delegate is
+the same job without UI, for the CLI.
+
+Opening it: a button in game code (`CheatAccess.Available` / `CheatAccess.Open()`, which compile with or
+without the flag), the **Cheats** button in the Editor's main toolbar (Play mode; shown automatically
+the first time, otherwise right-click the toolbar), and turning a device face down for 0.5 s.
+
+CLI/MCP, with the Editor or a desktop development player (anything `com.unity.pipeline` serves; it has no
+server on Android or iOS):
+
+```
+unity command heartwood.cheats list
+unity command heartwood.cheats run --path "Player/God mode" --value on     # omit value to flip
+unity command heartwood.cheats open --path Player      # or --search heal
+unity command heartwood.cheats state
+unity command heartwood.cheats close
+```
+
+Everything works without the menu open. The default UI is built in code; **Heartwood > Create Cheat Menu
+Override** (or `heartwood create_cheat_menu_override`) saves it as prefabs in `Assets/Prefabs`, addressed
+`CheatMenu.prefab` and `CheatPicker.prefab`, to restyle.
+
+UI layers: `ScreenManager.Instance` is the game's stack; `ScreenManager.Overlay` is a second stack on a
+canvas above it, used for cheats and error popups. Within each, order is by recency. Screens close
+themselves with `Close()`, wherever they are in their stack.
+
 ### Headless setup
 
 The same setup (`ProjectSetup` in `Core/Editor`) runs without the window. With the Unity CLI,

@@ -20,6 +20,18 @@ namespace Heartwood.UI
         public virtual bool IsModal => false;
         public GameObject Root { get; private set; }
 
+        // The stack this screen was pushed onto.
+        internal ScreenManager Owner { get; set; }
+
+        // Closes this screen wherever it is in its stack.
+        public Task CloseAsync() => Owner != null ? Owner.CloseAsync(this) : Task.CompletedTask;
+        public void Close() => Core.FireAndForget(CloseAsync());
+
+        // For a Screen that can build its UI in code: BuildRoot is used when there is no
+        // addressable at Address (or Address is null).
+        protected virtual bool BuildsOwnRoot => false;
+        protected virtual GameObject BuildRoot(Transform parent) => null;
+
         // Linked to Core.Instance.Token, created in PrepareAsync and cancelled+disposed
         // in Dispose. Not exposed as a property — the public entry points below snapshot
         // the token before forwarding, so subclasses receive it as a parameter and can
@@ -37,6 +49,14 @@ namespace Heartwood.UI
 
             _cts = CancellationTokenSource.CreateLinkedTokenSource(Core.Instance.Token);
             var token = _cts.Token;
+
+            if (BuildsOwnRoot && (Address == null || !await HasAddressAsync(Address)))
+            {
+                token.ThrowIfCancellationRequested();
+                Root = BuildRoot(parent);
+                await FinishPrepareAsync(token);
+                return;
+            }
 
             if (FallbackResource != null && !await HasAddressAsync(Address))
             {

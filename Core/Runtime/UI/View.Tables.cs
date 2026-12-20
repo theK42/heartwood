@@ -45,6 +45,24 @@ namespace Heartwood.UI
         public void SetTable(string referenceName, string elementAddress, int count, TableAdapter adapter)
             => Core.FireAndForget(SetTableAsync(referenceName, elementAddress, count, adapter, Core.Instance.Token));
 
+        // As above, with an element template that is already in memory (UI built in code, or a
+        // hidden child of a prefab) in place of an addressable.
+        public void SetTable(string referenceName, GameObject elementPrefab, int count, TableAdapter adapter)
+        {
+            if (elementPrefab == null) throw new ArgumentNullException(nameof(elementPrefab));
+            if (adapter?.OnAttach == null) throw new ArgumentException("An OnAttach adapter is required.", nameof(adapter));
+            if (count < 0) throw new ArgumentOutOfRangeException(nameof(count), "Count must be non-negative.");
+
+            var slot = GetOrCreateTableSlot(referenceName);
+            slot.TearDown();
+            if (count == 0) return;
+
+            slot.Count = count;
+            slot.Adapter = adapter;
+            slot.Cts = CancellationTokenSource.CreateLinkedTokenSource(Core.Instance.Token);
+            PopulateTable(slot, elementPrefab);
+        }
+
         // Configures a pooled table view on the referenced ScrollRect. Every call is a
         // full rebuild — prior instances, prefab handle, and scroll subscription are
         // torn down before the new configuration takes over. Element prefabs must have
@@ -156,45 +174,51 @@ namespace Heartwood.UI
 
                 if (slot.Content == null) return;
 
-                var probe = Instantiate(handle.Result, slot.Content);
-                var probeRt = (RectTransform)probe.transform;
-                LayoutRebuilder.ForceRebuildLayoutImmediate(probeRt);
-                slot.ElementSize = slot.IsVertical ? probeRt.rect.height : probeRt.rect.width;
-                if (slot.ElementSize <= 0f)
-                {
-                    Destroy(probe);
-                    throw new InvalidOperationException(
-                        $"Prefab '{slot.ElementAddress}' has non-positive size on the scroll axis " +
-                        $"({(slot.IsVertical ? "height" : "width")}={slot.ElementSize}). " +
-                        "Pooled tables require fixed-size elements.");
-                }
-
-                var probeView = probe.GetComponent<View>();
-                if (probeView == null)
-                {
-                    Destroy(probe);
-                    throw new MissingComponentException(
-                        $"Prefab '{slot.ElementAddress}' has no View component at its root.");
-                }
-
-                slot.Spacing = slot.LayoutGroup.spacing;
+                PopulateTable(slot, handle.Result);
                 slot.PrefabHandle = handle;
                 applied = true;
-
-                // Probe becomes the first pooled element — no wasted instantiation.
-                probe.SetActive(false);
-                slot.FreePool.Push(new PooledElement { Go = probe, View = probeView, Index = -1 });
-
-                slot.ResizeContent();
-                slot.ScrollRect.onValueChanged.AddListener(slot.OnScrollListener);
-
-                slot.UpdateVisibleRange();
             }
             finally
             {
                 if (!applied && handle.IsValid())
                     Addressables.Release(handle);
             }
+        }
+
+        private void PopulateTable(TableSlot slot, GameObject prefab)
+        {
+            var probe = Instantiate(prefab, slot.Content);
+            var probeRt = (RectTransform)probe.transform;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(probeRt);
+            slot.ElementSize = slot.IsVertical ? probeRt.rect.height : probeRt.rect.width;
+            if (slot.ElementSize <= 0f)
+            {
+                Destroy(probe);
+                throw new InvalidOperationException(
+                    $"Prefab '{slot.ElementAddress}' has non-positive size on the scroll axis " +
+                    $"({(slot.IsVertical ? "height" : "width")}={slot.ElementSize}). " +
+                    "Pooled tables require fixed-size elements.");
+            }
+
+            var probeView = probe.GetComponent<View>();
+            if (probeView == null)
+            {
+                Destroy(probe);
+                throw new MissingComponentException(
+                    $"Prefab '{slot.ElementAddress}' has no View component at its root.");
+            }
+
+            slot.Spacing = slot.LayoutGroup.spacing;
+            slot.Prefab = prefab;
+
+            // Probe becomes the first pooled element — no wasted instantiation.
+            probe.SetActive(false);
+            slot.FreePool.Push(new PooledElement { Go = probe, View = probeView, Index = -1 });
+
+            slot.ResizeContent();
+            slot.ScrollRect.onValueChanged.AddListener(slot.OnScrollListener);
+
+            slot.UpdateVisibleRange();
         }
 
         // Owns everything a pooled table needs at runtime. All lifetime-bearing state
@@ -221,6 +245,7 @@ namespace Heartwood.UI
             public TableAdapter Adapter;
             public CancellationTokenSource Cts;
             public AsyncOperationHandle<GameObject> PrefabHandle;
+            public GameObject Prefab;
             public float ElementSize;
             public float Spacing;
             public Task CurrentTask;
@@ -352,7 +377,7 @@ namespace Heartwood.UI
                 }
                 else
                 {
-                    var go = UnityEngine.Object.Instantiate(PrefabHandle.Result, Content);
+                    var go = UnityEngine.Object.Instantiate(Prefab, Content);
                     var view = go.GetComponent<View>();
                     el = new PooledElement { Go = go, View = view };
                 }
@@ -472,6 +497,7 @@ namespace Heartwood.UI
                 if (Content != null)
                     Content.sizeDelta = OriginalContentSize;
 
+                Prefab = null;
                 FirstActiveIndex = -1;
                 LastActiveIndex = -1;
                 CurrentTask = null;

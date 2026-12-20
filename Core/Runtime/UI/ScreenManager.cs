@@ -9,9 +9,15 @@ using Object = UnityEngine.Object;
 
 namespace Heartwood.UI
 {
+    // Two independent stacks, each on its own canvas: the game's (Instance) and the one above
+    // it for cheats and error popups (Overlay). Within a stack, order is only by recency.
     public class ScreenManager
     {
+        private const int OverlaySortingOrder = 30000;
+
         private static ScreenManager _instance;
+        private static ScreenManager _overlay;
+        private static GameObject _eventSystem;
 
         public static ScreenManager Instance
         {
@@ -19,8 +25,18 @@ namespace Heartwood.UI
             {
                 // Without a domain reload, statics outlive Play mode but the canvas doesn't.
                 if (_instance == null || _instance.RootCanvas == null)
-                    _instance = new ScreenManager();
+                    _instance = new ScreenManager("ScreenCanvas", 0);
                 return _instance;
+            }
+        }
+
+        public static ScreenManager Overlay
+        {
+            get
+            {
+                if (_overlay == null || _overlay.RootCanvas == null)
+                    _overlay = new ScreenManager("OverlayCanvas", OverlaySortingOrder);
+                return _overlay;
             }
         }
 
@@ -28,16 +44,20 @@ namespace Heartwood.UI
 
         private readonly List<Screen> _stack = new List<Screen>();
         private LoadingSpinner _spinner;
-        private GameObject _eventSystem;
 
-        private ScreenManager()
+        public IReadOnlyList<Screen> Screens => _stack;
+        public Screen Top => _stack.Count > 0 ? _stack[_stack.Count - 1] : null;
+        public bool Contains(Screen s) => _stack.Contains(s);
+
+        private ScreenManager(string canvasName, int sortingOrder)
         {
             // Single root canvas; screens are sibling children. Screen prefabs typically
             // bring their own nested Canvas for per-screen sorting/perf — the manager
             // doesn't need to know.
-            var canvasGo = new GameObject("ScreenCanvas");
+            var canvasGo = new GameObject(canvasName);
             RootCanvas = canvasGo.AddComponent<Canvas>();
             RootCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            RootCanvas.sortingOrder = sortingOrder;
 
             // The game decides how UI scales across screen sizes. The error path can create
             // the manager before a Game exists, hence the static default.
@@ -55,8 +75,10 @@ namespace Heartwood.UI
 
         // Buttons do nothing without an EventSystem, and a new project's scene has none.
         // Ours stands aside whenever a loaded scene brings its own.
-        private void CreateEventSystem()
+        private static void CreateEventSystem()
         {
+            if (_eventSystem != null) return;
+
             _eventSystem = new GameObject("HeartwoodEventSystem");
             _eventSystem.SetActive(false);
             _eventSystem.AddComponent<EventSystem>();
@@ -72,7 +94,7 @@ namespace Heartwood.UI
             UpdateEventSystem();
         }
 
-        private void UpdateEventSystem()
+        private static void UpdateEventSystem()
         {
             if (_eventSystem == null) return;
 
@@ -103,6 +125,7 @@ namespace Heartwood.UI
 
             s.Root.transform.SetAsLastSibling();
             s.Show();
+            s.Owner = this;
             _stack.Add(s);
 
             // Intro plays while previously-visible screens are still up. After the intro
@@ -120,6 +143,7 @@ namespace Heartwood.UI
 
             m.Root.transform.SetAsLastSibling();
             m.Show();
+            m.Owner = this;
             _stack.Add(m);
 
             await m.IntroAsync();
@@ -142,7 +166,7 @@ namespace Heartwood.UI
             await top.OutroAsync();
 
             top.Dispose();
-            _stack.RemoveAt(_stack.Count - 1);
+            _stack.Remove(top);
         }
 
         public void Pop() => Core.FireAndForget(PopAsync());
@@ -190,6 +214,28 @@ namespace Heartwood.UI
         }
 
         public void PopTo(Screen target) => Core.FireAndForget(PopToAsync(target));
+
+        // Takes `target` off this stack wherever it is. A screen still loading is cancelled.
+        public async Task CloseAsync(Screen target)
+        {
+            if (!_stack.Contains(target))
+            {
+                target.Dispose();
+                return;
+            }
+
+            if (Top == target) await PopAsync();
+            else Remove(target);
+        }
+
+        // Moves a modal that is already on the stack back to the top.
+        public void BringToFront(Modal m)
+        {
+            if (!_stack.Remove(m))
+                throw new InvalidOperationException($"{m.GetType().Name} is not on the stack");
+            _stack.Add(m);
+            if (m.Root != null) m.Root.transform.SetAsLastSibling();
+        }
 
         // Inserts `toInsert` just below `anchor` in the stack. No animation, no load —
         // toInsert starts unloaded. Throws if the insert would change the visibility set

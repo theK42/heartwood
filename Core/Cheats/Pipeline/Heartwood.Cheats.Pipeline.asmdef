@@ -1,0 +1,27 @@
+{
+    "name": "Heartwood.Cheats.Pipeline",
+    "rootNamespace": "Heartwood.Cheats",
+    "references": [
+        "Heartwood",
+        "Heartwood.Cheats",
+        "Unity.Pipeline.Attributes"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "HEARTWOOD_CHEATS",
+        "HEARTWOOD_PIPELINE"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.pipeline",
+            "expression": "",
+            "define": "HEARTWOOD_PIPELINE"
+        }
+    ],
+    "noEngineReferences": false
+}

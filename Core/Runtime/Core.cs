@@ -105,7 +105,7 @@ namespace Heartwood
             try
             {
                 _errorModal = new GenericModal("Error", "An unhandled exception occurred.");
-                _errorModalPush = ScreenManager.Instance.PushModalAsync(_errorModal);
+                _errorModalPush = ScreenManager.Overlay.PushModalAsync(_errorModal);
                 FireAndForget(_errorModalPush);
             }
             finally

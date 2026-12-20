@@ -55,6 +55,9 @@ namespace Heartwood.UI
             tasks.Add(task);
         }
 
+        // For UI built in code; prefabs wire references up in the inspector.
+        public void SetReference(string referenceName, GameObject go) => _references[referenceName] = go;
+
         public GameObject GetReference(string referenceName)
         {
             if (!_references.TryGetValue(referenceName, out var go))
