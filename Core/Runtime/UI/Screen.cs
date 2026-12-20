@@ -4,12 +4,17 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using Object = UnityEngine.Object;
 
 namespace Heartwood.UI
 {
     public abstract class Screen
     {
         protected abstract string Address { get; }
+
+        // A prefab in a Resources folder to use when the project has no addressable at
+        // Address, so a built-in Screen works before the game has supplied its own.
+        private protected virtual string FallbackResource => null;
 
         public bool IsPrepared { get; private set; }
         public virtual bool IsModal => false;
@@ -33,6 +38,21 @@ namespace Heartwood.UI
             _cts = CancellationTokenSource.CreateLinkedTokenSource(Core.Instance.Token);
             var token = _cts.Token;
 
+            if (FallbackResource != null && !await HasAddressAsync(Address))
+            {
+                token.ThrowIfCancellationRequested();
+                var fallback = Resources.Load<GameObject>(FallbackResource);
+                if (fallback == null)
+                {
+                    Dispose();
+                    throw new Exception($"Failed to load {FallbackResource} from Resources.");
+                }
+
+                Root = Object.Instantiate(fallback, parent);
+                await FinishPrepareAsync(token);
+                return;
+            }
+
             // Addressables.InstantiateAsync doesn't accept a CancellationToken — if we
             // get cancelled mid-load, we let the load finish, then release the instance.
             _handle = Addressables.InstantiateAsync(Address, parent);
@@ -53,6 +73,29 @@ namespace Heartwood.UI
             }
 
             Root = _handle.Result;
+            await FinishPrepareAsync(token);
+        }
+
+        private static async Task<bool> HasAddressAsync(string address)
+        {
+            try
+            {
+                var handle = Addressables.LoadResourceLocationsAsync(address, typeof(GameObject));
+                await handle.Task;
+                var found = handle.Status == AsyncOperationStatus.Succeeded && handle.Result.Count > 0;
+                if (handle.IsValid()) Addressables.Release(handle);
+                return found;
+            }
+            catch (Exception e)
+            {
+                // Addressables that can't initialize mustn't take the fallback down with it.
+                Debug.LogWarning($"Couldn't ask Addressables about {address}: {e.Message}");
+                return false;
+            }
+        }
+
+        private async Task FinishPrepareAsync(CancellationToken token)
+        {
             Root.SetActive(false);
             
             try
@@ -124,6 +167,8 @@ namespace Heartwood.UI
         {
             if (_handle.IsValid())
                 Addressables.ReleaseInstance(_handle);
+            else if (Root != null)
+                Object.Destroy(Root);   // instantiated from FallbackResource
             Root = null;
             IsPrepared = false;
         }

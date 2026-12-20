@@ -127,6 +127,12 @@ namespace Heartwood
                     ? "Set the PlayFab Title ID."
                     : "Couldn't set the Title ID — set it in PlayFabSharedSettings.");
 
+            if (!TmpEssentials.Present)
+            {
+                TmpEssentials.Import();
+                report.Add("Imported TMP Essential Resources.");
+            }
+
             if (options.CreateGame)
                 WriteGameScaffold(options, report);
 

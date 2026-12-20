@@ -26,12 +26,22 @@ SDK are both `.unitypackage`-only). Once an SDK is present, **Apply**:
 - writes `Assets/Source/<Name>/<Name>.asmdef` and `Game.cs` (registering the crash reporter
   and logging in to PlayFab as selected). Existing files are never overwritten.
 
+- imports TextMesh Pro's Essential Resources if the project lacks them (Heartwood also does
+  this when the Editor loads an older project),
 - installs the git pre-commit hook (see **Install Git Hooks** below), if the project is a
   git repository.
 
 Firebase's `google-services.json` / `GoogleService-Info.plist` can be copied in from the
 wizard too. The PlayFab SDK to use is the legacy one (`PlayFabClientAPI`), not the newer
 GDK-based `microsoft.playfab.sdk` package.
+
+### The error popup
+
+Unhandled exceptions show `GenericModal`. It works with no setup, using a default prefab
+from the package. A prefab addressed `GenericModal.prefab` replaces it; **Heartwood → Create
+Modal Override** (or `unity command heartwood create_modal_override`) makes one, as a variant
+of the default in `Assets/Prefabs`. Heartwood also adds an `EventSystem` when no loaded scene
+has one.
 
 ### Headless setup
 

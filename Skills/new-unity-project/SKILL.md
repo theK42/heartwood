@@ -63,7 +63,7 @@ $U --no-banner run "$PROJ" --no-tail --log-file "$PROJ\Logs\setup.log" --command
 ```
 
 This also does the first import (package resolve + compile), so it's slow. Expect
-`"success": true` with `result.applied` listing `Created <Name>.asmdef.`, `Created Game.cs.`
+`"success": true` with `result.applied` listing `Imported TMP Essential Resources.`, `Created <Name>.asmdef.`, `Created Game.cs.`
 and the `core.hooksPath` line. If it fails, the error message says why (nothing is changed
 on failure) — fix and rerun.
 

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -9,13 +11,24 @@ namespace Heartwood.UI
 {
     public class ScreenManager
     {
-        private static readonly Lazy<ScreenManager> _instance = new(() => new ScreenManager());
-        public static ScreenManager Instance => _instance.Value;
+        private static ScreenManager _instance;
+
+        public static ScreenManager Instance
+        {
+            get
+            {
+                // Without a domain reload, statics outlive Play mode but the canvas doesn't.
+                if (_instance == null || _instance.RootCanvas == null)
+                    _instance = new ScreenManager();
+                return _instance;
+            }
+        }
 
         private Canvas RootCanvas { get; }
 
         private readonly List<Screen> _stack = new List<Screen>();
         private LoadingSpinner _spinner;
+        private GameObject _eventSystem;
 
         private ScreenManager()
         {
@@ -36,6 +49,38 @@ namespace Heartwood.UI
             canvasGo.AddComponent<GraphicRaycaster>();
 
             Object.DontDestroyOnLoad(canvasGo);
+
+            CreateEventSystem();
+        }
+
+        // Buttons do nothing without an EventSystem, and a new project's scene has none.
+        // Ours stands aside whenever a loaded scene brings its own.
+        private void CreateEventSystem()
+        {
+            _eventSystem = new GameObject("HeartwoodEventSystem");
+            _eventSystem.SetActive(false);
+            _eventSystem.AddComponent<EventSystem>();
+#if HEARTWOOD_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            _eventSystem.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().AssignDefaultActions();
+#else
+            _eventSystem.AddComponent<StandaloneInputModule>();
+#endif
+            Object.DontDestroyOnLoad(_eventSystem);
+
+            SceneManager.sceneLoaded += (_, _) => UpdateEventSystem();
+            SceneManager.sceneUnloaded += _ => UpdateEventSystem();
+            UpdateEventSystem();
+        }
+
+        private void UpdateEventSystem()
+        {
+            if (_eventSystem == null) return;
+
+            var needed = true;
+            foreach (var other in Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude))
+                if (other.gameObject != _eventSystem)
+                    needed = false;
+            _eventSystem.SetActive(needed);
         }
 
         // Load + setup a Screen without putting it on the stack. Caller holds the Screen

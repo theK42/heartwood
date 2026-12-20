@@ -33,5 +33,8 @@ namespace Heartwood
 
             return new { applied = ProjectSetup.Apply(options) };
         }
+
+        [CliCommand("heartwood", "create_modal_override", "Make this game's own GenericModal: a prefab variant of Heartwood's default, registered as an addressable.")]
+        private static object CreateModalOverride() => new { created = ModalOverride.Create() };
     }
 }

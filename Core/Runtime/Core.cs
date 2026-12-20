@@ -25,6 +25,10 @@ namespace Heartwood
 
         private static ICrashReporter _crashReporter;
 
+        private static GenericModal _errorModal;
+        private static Task _errorModalPush;
+        private static bool _showingErrorModal;
+
         private CancellationTokenSource _rootCts;
         public CancellationToken Token => _rootCts.Token;
 
@@ -32,6 +36,9 @@ namespace Heartwood
         private static void Bootstrap()
         {
             if (_instance != null) return;
+
+            _errorModal = null;
+            _errorModalPush = null;
 
             var go = new GameObject(nameof(Core));
             _instance = go.AddComponent<Core>();
@@ -77,11 +84,33 @@ namespace Heartwood
                 // as possible, show a popup, on OK tear down and restart from Bootstrap.
                 // A registered crash reporter is expected to be capturing these itself.
 
-                ScreenManager.Instance.PushModal(new GenericModal("Error", "An unhandled exception occurred."));
+                ShowErrorModal();
             }
             catch (Exception e)
             {
                 HandleErrorHandlerException(e);
+            }
+        }
+
+        // One error popup at a time. A popup that failed to load is never retried: its own
+        // failure is logged as an exception, which would otherwise ask for another, forever.
+        private static void ShowErrorModal()
+        {
+            if (_showingErrorModal) return;
+            if (_errorModalPush != null &&
+                (!_errorModalPush.IsCompleted || _errorModalPush.IsFaulted || _errorModal.IsPrepared))
+                return;
+
+            _showingErrorModal = true;
+            try
+            {
+                _errorModal = new GenericModal("Error", "An unhandled exception occurred.");
+                _errorModalPush = ScreenManager.Instance.PushModalAsync(_errorModal);
+                FireAndForget(_errorModalPush);
+            }
+            finally
+            {
+                _showingErrorModal = false;
             }
         }
 
