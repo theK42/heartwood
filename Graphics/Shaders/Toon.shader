@@ -31,6 +31,7 @@ Shader "Heartwood/Toon"
             float4 _Color;
             float4 _ShadeColor;
             float4 _LightColor;
+            float4 _NormalMap_TexelSize;
             float _Detail;
             float _ShadowOffset;
             MODEL_MASK_FIELDS
@@ -77,7 +78,7 @@ Shader "Heartwood/Toon"
                 output.world = TransformObjectToWorld(input.position.xyz);
                 output.position = TransformObjectToHClip(input.position.xyz); // see ModelFeatures
                 output.normal = TransformObjectToWorldNormal(input.normal);
-                output.tangent = float4(TransformObjectToWorldDir(input.tangent.xyz), input.tangent.w);
+                output.tangent = ModelTangent(input.tangent);
                 output.uv = float3(input.uv, input.color.g);
             #ifdef _MASKED
                 output.screen = ComputeScreenPos(output.position);
@@ -90,7 +91,7 @@ Shader "Heartwood/Toon"
                 float3 toLight, key, fill;
                 ModelRelativeLight(toLight, key, fill);
                 bool maps = _Detail > 0.5;
-                float3 normal = maps
+                float3 normal = maps && ModelHasMap(_NormalMap_TexelSize)
                     ? ModelMappedNormal(SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, input.uv.xy), input.normal, input.tangent)
                     : normalize(input.normal);
                 float open = maps ? SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, input.uv.xy).r : input.uv.z;

@@ -20,6 +20,8 @@ namespace Heartwood.Rendering.Tests
                 Assert.AreSame(copy, mask.Material(source));
                 Assert.IsTrue(copy.IsKeywordEnabled("_MASKED"));
                 Assert.IsFalse(source.IsKeywordEnabled("_MASKED"));
+                Assert.IsFalse(copy.GetShaderPassEnabled("ShadowCaster"));
+                Assert.IsTrue(source.GetShaderPassEnabled("ShadowCaster"));
                 Assert.AreEqual((float)BlendMode.SrcAlpha, copy.GetFloat("_SrcBlend"));
                 Assert.AreEqual((int)RenderQueue.Transparent + 2 + source.renderQueue - (int)RenderQueue.Geometry, copy.renderQueue);
                 Object.DestroyImmediate(copy); // ViewportMask only does it in Play mode

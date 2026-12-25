@@ -14,7 +14,7 @@ None of it has been measured on a phone yet.
 
 | Shader | For |
 | --- | --- |
-| `Heartwood/Model` | 3D models, one plain color. No textures or shadows yet. |
+| `Heartwood/Model` | 3D models. A color, and base color, normal and occlusion maps if it has them. Casts and receives shadows. |
 | `Heartwood/Toon` | Flat light and shade, a highlight, normal and occlusion maps, casts and receives shadows. |
 | `Heartwood/Outline Hull` | An outline, as a second material on the same renderer. Needs smooth normals. |
 | `Heartwood/Model Masked Depth` | Drawn before a model in a mask with soft edges, or its far side shows through. |
@@ -22,6 +22,15 @@ None of it has been measured on a phone yet.
 | `Heartwood/UI Additive` | UI that adds light, such as canvas particles. Works with `RectMask2D`. |
 
 One material serves the world and UI at once, as lighting belongs to the camera.
+
+- Shadows appear where a camera uses the scene's light and has `renderShadows` on (`LeanCamera` turns it off), and the
+  light casts them. A `ViewportMask`'s copies of materials cast none. Other models in UI should have
+  `shadowCastingMode` off if the camera that draws them also draws the world.
+- Only the far sides of a model cast, so its own facets don't shadow it. For something open or flat, such as a single
+  quad, set the renderer's shadows to Two Sided. If a model of few triangles still shows facets at the edge of its
+  shade, raise `_ShadowOffset` a little (in world units).
+- Occlusion darkens the ambient light only.
+- Normal maps can be the importer's type, or plain data with x and y in red and green.
 
 ## Components (`Heartwood.Rendering`, assembly `Heartwood.Graphics`)
 
@@ -34,7 +43,7 @@ One material serves the world and UI at once, as lighting belongs to the camera.
 
 ## A shader of your own
 
-Start from `Model.shader`, or `Toon.shader` for textures and shadows. Include, by their full paths
+Start from `Model.shader`. Include, by their full paths
 (`Packages/com.thek42.heartwood.graphics/Shaders/...`):
 
 - `ModelFeatures.hlsl`: light, fog, normal maps, masks and cells. Its comments say what a shader must declare.

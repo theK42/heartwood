@@ -15,7 +15,8 @@
 float ModelShadow(float3 world, float3 normal, float offset)
 {
     if (!ModelSceneLit() || !MainLightShadowsAvailable()) return 1;
-    return SampleMainLightRealtimeShadow(TransformWorldToShadowCoord(world + normal * offset, false), false);
+    float lit = SampleMainLightRealtimeShadow(TransformWorldToShadowCoord(world + normal * offset, false), false);
+    return lerp(lit, 1, GetMainLightShadowFade(world)); // out at the shadow distance, not cut off there
 }
 
 #endif

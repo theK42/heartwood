@@ -3,8 +3,8 @@
 
 // What every shader for 3D models can do, whatever its look: be lit as its camera says (CameraLighting), be masked
 // and clipped in UI (ViewportMask, CellClip), and write depth to alpha for a lens blur (CameraLighting.LensDepth).
-// A game's own shader includes this and writes its own look; Model.shader is the shortest example, and Toon.shader
-// adds a normal map and shadows (ModelShadows.hlsl, ModelShadowCaster.hlsl).
+// A game's own shader includes this and writes its own look; Model.shader is the example to start from. Shadows are in
+// ModelShadows.hlsl and ModelShadowCaster.hlsl.
 // What varies by scene, screen or camera is a constant here, not a keyword, so it costs no variants.
 //
 // Include after URP's Core.hlsl and Lighting.hlsl. To be masked, a shader needs:
@@ -56,6 +56,17 @@ void ModelRelativeLight(out float3 direction, out float3 key, out float3 fill)
     key /= MODEL_UI_LIGHT;
     fill /= MODEL_UI_AMBIENT;
 }
+
+// The vertex's tangent in world space, for ModelMappedNormal. In w, which way the bitangent goes: the other way on
+// objects mirrored by a negative scale.
+float4 ModelTangent(float4 tangent)
+{
+    return float4(TransformObjectToWorldDir(tangent.xyz), tangent.w * GetOddNegativeScale());
+}
+
+// Whether a material has a texture of its own, from its _..._TexelSize: the ones Unity puts in for none are tiny.
+// Without a normal map this skips the work, and the need for tangents.
+bool ModelHasMap(float4 texelSize) { return texelSize.z > 8; }
 
 // The normal from a normal map, in world space. stored: the texture as sampled, either of the importer's normal map
 // type or plain data with x and y in red and green (and 1 in alpha). normal and tangent: as interpolated, not

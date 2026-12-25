@@ -49,9 +49,11 @@ namespace Heartwood.Rendering
 
         // An authored model material is opaque and unmasked; its masked copy blends over the UI,
         // so it has to be drawn after the canvas. Those meant to come before or after others still do.
+        // Being UI, it casts no shadow on a world that the same camera may be drawing.
         private static void MakeMasked(Material material)
         {
             material.EnableKeyword("_MASKED");
+            material.SetShaderPassEnabled("ShadowCaster", false);
             material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             if (material.renderQueue < (int)RenderQueue.Transparent)
