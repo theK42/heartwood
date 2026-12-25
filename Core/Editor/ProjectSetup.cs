@@ -19,11 +19,13 @@ namespace Heartwood
     public static class ProjectSetup
     {
         public const string CoreKey = "com.thek42.heartwood";
+        public const string GraphicsModuleKey = "com.thek42.heartwood.graphics";
         public const string PlayFabModuleKey = "com.thek42.heartwood.playfab";
         public const string FirebaseModuleKey = "com.thek42.heartwood.firebase";
 
         public class Options
         {
+            public bool UseGraphics = true; // skipped, not blocked, where it can't be: see State.CanUseGraphics
             public bool UsePlayFab;
             public string TitleId = "";
             public bool UseFirebase;
@@ -36,6 +38,9 @@ namespace Heartwood
         public class State
         {
             public bool CoreEntryFound;
+            public bool UrpInstalled;
+            public bool GraphicsModuleInstalled;
+            public bool CanUseGraphics => CoreEntryFound && UrpInstalled;
             public bool PlayFabSdkPresent;
             public bool PlayFabModuleInstalled;
             public bool FirebaseSdkPresent;
@@ -56,6 +61,8 @@ namespace Heartwood
             return new State
             {
                 CoreEntryFound = Regex.IsMatch(manifest, EntryPattern(CoreKey)),
+                UrpInstalled = Regex.IsMatch(manifest, EntryPattern("com.unity.render-pipelines.universal")),
+                GraphicsModuleInstalled = Regex.IsMatch(manifest, EntryPattern(GraphicsModuleKey)),
                 PlayFabModuleInstalled = Regex.IsMatch(manifest, EntryPattern(PlayFabModuleKey)),
                 FirebaseModuleInstalled = Regex.IsMatch(manifest, EntryPattern(FirebaseModuleKey)),
 
@@ -109,11 +116,17 @@ namespace Heartwood
             var state = Inspect();
             var report = new List<string>();
 
-            if (options.UsePlayFab || options.UseFirebase)
+            var addGraphics = options.UseGraphics && !state.GraphicsModuleInstalled && state.CanUseGraphics;
+            if (options.UseGraphics && !state.GraphicsModuleInstalled && !state.CanUseGraphics)
+                report.Add($"Left out {GraphicsModuleKey}: it needs URP, and a \"{CoreKey}\" entry, in manifest.json.");
+
+            if (options.UsePlayFab || options.UseFirebase || addGraphics)
             {
                 var manifest = File.ReadAllText(ManifestPath);
                 var changed = false;
 
+                if (addGraphics)
+                    changed |= TryAddModule(ref manifest, GraphicsModuleKey, "Graphics", report);
                 if (options.UsePlayFab && !state.PlayFabModuleInstalled)
                     changed |= TryAddModule(ref manifest, PlayFabModuleKey, "PlayFab", report);
                 if (options.UseFirebase && !state.FirebaseModuleInstalled)
@@ -147,6 +160,7 @@ namespace Heartwood
         // Entry point for -executeMethod. Flags (all optional):
         //   -heartwoodGame <Name>        name for the starter Game class (default: from Product Name)
         //   -heartwoodNoGame             don't write a starter Game class
+        //   -heartwoodNoGraphics         don't add the graphics module (it is only added to URP projects)
         //   -heartwoodPlayFab <TitleId>  add the PlayFab module and set the Title ID
         //   -heartwoodFirebase           add the Firebase module
         //   -heartwoodGitHooks           install the pre-commit hook and set core.hooksPath
@@ -164,6 +178,7 @@ namespace Heartwood
             var titleId = ValueOf("-heartwoodPlayFab");
             var options = new Options
             {
+                UseGraphics = !Has("-heartwoodNoGraphics"),
                 UsePlayFab = titleId != null,
                 TitleId = titleId ?? "",
                 UseFirebase = Has("-heartwoodFirebase"),
@@ -252,6 +267,7 @@ namespace Heartwood
             Directory.CreateDirectory(folder);
 
             var references = new List<string> { "Heartwood" };
+            if (options.UseGraphics && Inspect().GraphicsModuleInstalled) references.Add("Heartwood.Graphics"); // by now
             if (options.UsePlayFab) references.AddRange(new[] { "Heartwood.PlayFab", "PlayFab" });
             if (options.UseFirebase) references.Add("Heartwood.Firebase");
 

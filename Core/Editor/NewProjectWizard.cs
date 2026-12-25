@@ -15,6 +15,7 @@ namespace Heartwood
         private const string FirebaseSetupUrl = "https://firebase.google.com/docs/unity/setup";
         private const string FirebaseConfigFolder = "Assets/FirebaseSettings";
 
+        [SerializeField] private bool _useGraphics = true;
         [SerializeField] private bool _usePlayFab;
         [SerializeField] private string _titleId = "";
         [SerializeField] private bool _useFirebase;
@@ -50,6 +51,7 @@ namespace Heartwood
 
         private ProjectSetup.Options CurrentOptions => new ProjectSetup.Options
         {
+            UseGraphics = _useGraphics && _state.CanUseGraphics && !_state.GraphicsModuleInstalled,
             UsePlayFab = _usePlayFab,
             TitleId = _titleId,
             UseFirebase = _useFirebase,
@@ -66,6 +68,8 @@ namespace Heartwood
                 "Sets up optional Heartwood modules and a starter Game class for this project. " +
                 "Nothing changes until you press Apply.", MessageType.Info);
 
+            DrawGraphics();
+            EditorGUILayout.Space();
             DrawPlayFab();
             EditorGUILayout.Space();
             DrawFirebase();
@@ -77,6 +81,19 @@ namespace Heartwood
             DrawApply();
 
             EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawGraphics()
+        {
+            EditorGUILayout.LabelField("Graphics", EditorStyles.boldLabel);
+            if (_state.GraphicsModuleInstalled)
+            {
+                DrawStatus(true, "Heartwood Graphics module in manifest");
+                return;
+            }
+
+            using (new EditorGUI.DisabledScope(!_state.CanUseGraphics))
+                _useGraphics = EditorGUILayout.ToggleLeft("Add Heartwood's shaders, camera lighting and masks (needs URP)", _useGraphics);
         }
 
         private void DrawPlayFab()
@@ -171,7 +188,7 @@ namespace Heartwood
             foreach (var issue in issues)
                 EditorGUILayout.HelpBox(issue, MessageType.Warning);
 
-            var nothingSelected = !options.UsePlayFab && !options.UseFirebase && !options.CreateGame && !options.InstallGitHooks;
+            var nothingSelected = !options.UseGraphics && !options.UsePlayFab && !options.UseFirebase && !options.CreateGame && !options.InstallGitHooks;
             using (new EditorGUI.DisabledScope(issues.Count > 0 || nothingSelected))
             {
                 if (GUILayout.Button("Apply", GUILayout.Height(28)))

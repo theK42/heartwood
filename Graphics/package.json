@@ -1,0 +1,11 @@
+{
+  "name": "com.thek42.heartwood.graphics",
+  "version": "0.2.0",
+  "displayName": "Heartwood Graphics",
+  "description": "A small shader library for URP, in place of URP Lit: 3D models lit per camera, in the world or in UI, with masks, cell clipping and outlines, and a budget for shader variants.",
+  "unity": "6000.7",
+  "dependencies": {
+    "com.thek42.heartwood": "0.2.0",
+    "com.unity.render-pipelines.universal": "17.7.0"
+  }
+}

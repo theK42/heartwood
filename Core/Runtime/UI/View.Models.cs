@@ -37,6 +37,10 @@ namespace Heartwood.UI
         // separation — is what actually keeps them from seeing each other.
         private static int _modelCameraSerial;
 
+        // Each camera made to draw a model, before it draws, so that others can set it up. Heartwood
+        // Graphics gives it a light of its own, or UI models would be lit by the scene.
+        public static event Action<Camera> ModelCameraCreated;
+
         // Distance in front of the camera at which an orthographic framed model's box
         // center is placed. Orthographic, so this only affects clipping, not size — kept
         // comfortably inside the near/far planes set in BuildModel. Also the fallback
@@ -251,6 +255,7 @@ namespace Heartwood.UI
             cam.nearClipPlane = 0.01f;
             cam.farClipPlane = 10000f;
             cam.allowMSAA = false;
+            ModelCameraCreated?.Invoke(cam);
 
             var model = Instantiate(prefab, camGo.transform);
             slot.Camera = cam;

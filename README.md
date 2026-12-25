@@ -6,10 +6,11 @@ optional modules. Each package lives in its own subfolder of this repo.
 | Package | Folder | Contents |
 | --- | --- | --- |
 | `com.thek42.heartwood` | `Core/` | Async-first `Core` utilities, the `View`/`Screen` UI system, the `ICrashReporter` hook. |
+| `com.thek42.heartwood.graphics` | `Graphics/` | Shaders for 3D models in the world and in UI, in place of URP Lit, with camera lighting, masks and a variant budget. Needs URP. See [Graphics/README.md](Graphics/README.md). |
 | `com.thek42.heartwood.playfab` | `PlayFab/` | PlayFab-backed `ServerAPI` and the editor account switcher. Needs the PlayFab Unity SDK (asmdef `PlayFab`). |
 | `com.thek42.heartwood.firebase` | `Firebase/` | `FirebaseCrashReporter` (Crashlytics). Needs the Firebase Unity SDK (`Firebase.App.dll`, `Firebase.Crashlytics.dll`). |
 
-Core has no dependency on PlayFab or Firebase; install only the modules a project uses.
+Core has no dependency on URP, PlayFab or Firebase; install only the modules a project uses.
 The modules require the core package.
 
 ## Starting a new project
@@ -20,6 +21,7 @@ SDK it detects whether the SDK is in the project and, if not, links to the offic
 and offers an **Import .unitypackage…** button (the PlayFab legacy SDK and the Firebase Unity
 SDK are both `.unitypackage`-only). Once an SDK is present, **Apply**:
 
+- adds the graphics module, if the project uses URP (untick it to go without),
 - adds the matching Heartwood module to `manifest.json` (its location is derived from your
   core entry, so it works for both git and `file:` references),
 - writes your PlayFab Title ID into `PlayFabSharedSettings`,
@@ -109,14 +111,14 @@ unity run <project> --command heartwood.setup -- --game <Name> --git_hooks
 unity command heartwood setup --game <Name> --git_hooks     # against an open Editor
 ```
 
-Other flags: `--no_game`, `--playfab_title_id <id>`, `--firebase`. `--game` defaults to the
+Other flags: `--no_game`, `--no_graphics`, `--playfab_title_id <id>`, `--firebase`. `--game` defaults to the
 Product Name. Without the pipeline package, use `-executeMethod` instead:
 
 ```
 Unity -batchmode -quit -projectPath <project> -executeMethod Heartwood.ProjectSetup.RunFromCommandLine -heartwoodGame <Name> -heartwoodGitHooks
 ```
 
-(`-heartwoodNoGame`, `-heartwoodPlayFab <TitleId>`, `-heartwoodFirebase`.) Both refuse to run,
+(`-heartwoodNoGame`, `-heartwoodNoGraphics`, `-heartwoodPlayFab <TitleId>`, `-heartwoodFirebase`.) Both refuse to run,
 with an error and nothing changed, if a selected step is blocked (SDK missing, not a git
 repo, bad name). The SDK imports themselves still need the wizard or a manual import.
 

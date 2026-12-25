@@ -22,6 +22,7 @@ namespace Heartwood
         private static readonly (string Key, string Folder)[] Packages =
         {
             ("com.thek42.heartwood", "Core"),
+            ("com.thek42.heartwood.graphics", "Graphics"),
             ("com.thek42.heartwood.playfab", "PlayFab"),
             ("com.thek42.heartwood.firebase", "Firebase"),
         };

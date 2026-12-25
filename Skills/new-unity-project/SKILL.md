@@ -29,7 +29,7 @@ All paths below are Git Bash style. Template files are in this skill's `template
 - Paths: the Unity CLI wants native paths. Set `DOCS="$(cygpath -w ~/Documents)"` and
   `PROJ="$DOCS\<Name>"`, and use those below.
 - Editor version: newest installed, from `$U --no-banner editors -i --json`
-  (`data.items[].version`). Heartwood needs 6000.6 or later (`unity` in `Core/package.json`).
+  (`data.items[].version`). Heartwood needs 6000.6 or later, and its graphics module 6000.7 (`unity` in each `package.json`).
 - Heartwood pin: `git ls-remote git@github.com:theK42/heartwood.git HEAD` → `<sha>`.
 
 ## 3. Create the project
@@ -63,11 +63,11 @@ $U --no-banner run "$PROJ" --no-tail --log-file "$PROJ\Logs\setup.log" --command
 ```
 
 This also does the first import (package resolve + compile), so it's slow. Expect
-`"success": true` with `result.applied` listing `Imported TMP Essential Resources.`, `Created <Name>.asmdef.`, `Created Game.cs.`
+`"success": true` with `result.applied` listing `Added com.thek42.heartwood.graphics.`, `Imported TMP Essential Resources.`, `Created <Name>.asmdef.`, `Created Game.cs.`
 and the `core.hooksPath` line. If it fails, the error message says why (nothing is changed
 on failure) — fix and rerun.
 
-Other setup flags, only if the user asks: `--playfab_title_id <id>`, `--firebase` (both need
+Other setup flags, only if the user asks: `--no_graphics` (leaves out Heartwood's shaders), `--playfab_title_id <id>`, `--firebase` (both need
 the SDK imported first — that's a manual step in the Editor via Heartwood > New Project
 Setup), `--no_game`.
 
